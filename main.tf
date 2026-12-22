@@ -8,6 +8,12 @@ locals {
   # fully known at plan time and can be reviewed and tested before any apply.
   bucket_arn = "arn:${data.aws_partition.current.partition}:s3:::${var.bucket_name}"
   use_kms    = var.kms_key_arn != null
+
+  # One place for the algorithm: the encryption rule and the output both read it.
+  sse_algorithm = local.use_kms ? "aws:kms" : "AES256"
+
+  # Old versions only exist on a versioned bucket, so the rule is dropped when versioning is off.
+  noncurrent_days = var.versioning_enabled ? var.noncurrent_version_expiration_days : null
 }
 
 resource "aws_s3_bucket" "this" {
@@ -51,7 +57,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
 
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm     = local.use_kms ? "aws:kms" : "AES256"
+      sse_algorithm     = local.sse_algorithm
       kms_master_key_id = var.kms_key_arn
     }
     # With a KMS key, a bucket key cuts the number of calls to KMS, and their cost.
@@ -91,7 +97,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
     }
 
     dynamic "noncurrent_version_expiration" {
-      for_each = var.versioning_enabled && var.noncurrent_version_expiration_days != null ? [var.noncurrent_version_expiration_days] : []
+      for_each = local.noncurrent_days == null ? [] : [local.noncurrent_days]
       content {
         noncurrent_days = noncurrent_version_expiration.value
       }

@@ -15,7 +15,7 @@ output "bucket_regional_domain_name" {
 
 output "encryption" {
   description = "Encryption at rest in use: AES256 (keys managed by S3) or aws:kms."
-  value       = local.use_kms ? "aws:kms" : "AES256"
+  value       = local.sse_algorithm
 }
 
 output "kms_key_arn" {

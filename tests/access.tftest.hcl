@@ -306,3 +306,40 @@ run "rejects_a_kms_key_that_is_a_wildcard_or_an_alias" {
 
   expect_failures = [var.kms_key_arn]
 }
+
+run "arns_follow_the_partition" {
+  command = plan
+
+  module {
+    source = "./modules/access"
+  }
+
+  # China and GovCloud use other partitions. The ARNs must not be fixed to "aws".
+  override_data {
+    target = data.aws_partition.current
+    values = {
+      partition = "aws-us-gov"
+    }
+  }
+
+  variables {
+    access      = "read_write"
+    prefixes    = ["reports/"]
+    kms_key_arn = "arn:aws-us-gov:kms:us-gov-west-1:111111111111:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+  }
+
+  assert {
+    condition     = jsondecode(output.policy_json).Statement[0].Resource == ["arn:aws-us-gov:s3:::unit-test-private-bucket"]
+    error_message = "ListBucket must use the partition of the provider."
+  }
+
+  assert {
+    condition     = jsondecode(output.policy_json).Statement[1].Resource == ["arn:aws-us-gov:s3:::unit-test-private-bucket/reports/*"]
+    error_message = "The object ARNs must use the partition of the provider."
+  }
+
+  assert {
+    condition     = !strcontains(output.policy_json, "arn:aws:")
+    error_message = "No ARN of the policy may be in the default partition."
+  }
+}

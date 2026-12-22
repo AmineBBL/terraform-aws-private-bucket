@@ -214,3 +214,32 @@ run "rejects_an_expiration_before_the_transition" {
 
   expect_failures = [aws_s3_bucket_lifecycle_configuration.this]
 }
+
+run "arns_follow_the_partition" {
+  command = plan
+
+  # China and GovCloud use other partitions. The ARNs must not be fixed to "aws".
+  override_data {
+    target = data.aws_partition.current
+    values = {
+      partition = "aws-cn"
+    }
+  }
+
+  variables {
+    kms_key_arn = "arn:aws-cn:kms:cn-north-1:111111111111:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+  }
+
+  assert {
+    condition = jsondecode(aws_s3_bucket_policy.this.policy).Statement[0].Resource == [
+      "arn:aws-cn:s3:::unit-test-private-bucket",
+      "arn:aws-cn:s3:::unit-test-private-bucket/*",
+    ]
+    error_message = "The bucket policy must use the partition of the provider."
+  }
+
+  assert {
+    condition     = output.encryption == "aws:kms"
+    error_message = "A KMS key ARN of another partition must be accepted."
+  }
+}

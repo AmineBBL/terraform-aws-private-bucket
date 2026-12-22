@@ -278,3 +278,31 @@ run "rejects_a_prefix_with_a_wildcard" {
 
   expect_failures = [var.prefixes]
 }
+
+run "rejects_a_bucket_name_with_a_wildcard" {
+  command = plan
+
+  module {
+    source = "./modules/access"
+  }
+
+  variables {
+    bucket_name = "unit-test-*"
+  }
+
+  expect_failures = [var.bucket_name]
+}
+
+run "rejects_a_kms_key_that_is_a_wildcard_or_an_alias" {
+  command = plan
+
+  module {
+    source = "./modules/access"
+  }
+
+  variables {
+    kms_key_arn = "arn:aws:kms:eu-west-1:111111111111:key/*"
+  }
+
+  expect_failures = [var.kms_key_arn]
+}
